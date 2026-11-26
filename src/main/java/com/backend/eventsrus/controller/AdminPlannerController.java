@@ -42,6 +42,7 @@ public class AdminPlannerController {
                 .joinedAt(item.joinedAt())
                 .eventsCount(item.eventsCount())
                 .signupSource(item.signupSource())
+                .lastLoginAt(item.lastLoginAt())
                 .suspiciousReasons(SuspiciousSignup.reasons(item.mobileNumber(), item.email()))
                 .build();
     }

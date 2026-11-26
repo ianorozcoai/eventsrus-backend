@@ -22,6 +22,8 @@ public class AdminPlannerListItemResponse {
     private Instant joinedAt;
     private int eventsCount;
     private String signupSource;
+    /** Last time the planner signed in; null means never. */
+    private Instant lastLoginAt;
     /** Plain-words reasons an admin should take a second look (see SuspiciousSignup); empty when nothing looks off. */
     private List<String> suspiciousReasons;
 

@@ -521,7 +521,8 @@ public class UserService {
                 planner.getState(),
                 planner.getCreatedAt(),
                 (int) eventRepository.countByPlannerId(planner.getId()),
-                planner.getSignupSource());
+                planner.getSignupSource(),
+                planner.getLastLoginAt());
     }
 
     public record AdminPlannerListItem(
@@ -534,7 +535,8 @@ public class UserService {
             String state,
             Instant joinedAt,
             int eventsCount,
-            String signupSource) {
+            String signupSource,
+            Instant lastLoginAt) {
     }
 
     /** Marks a vendor verified - the ONLY thing that puts the "Verified Vendor" badge on their storefront. */
