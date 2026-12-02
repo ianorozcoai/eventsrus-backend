@@ -39,3 +39,8 @@ firebase-service-account.json
 
 ### Claude Code local permissions (not for sharing/team-wide) ###
 .claude/settings.local.json
+
+# JVM crash dumps and local test logs (never part of the code)
+hs_err_pid*.log
+replay_pid*.log
+*.log
