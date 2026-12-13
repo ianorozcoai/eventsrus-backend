@@ -17,4 +17,6 @@ public interface InvitationRepository extends JpaRepository<Invitation, Long> {
     boolean existsByPaymentReference(String paymentReference);
 
     List<Invitation> findByPaymentStatusOrderByPaymentSubmittedAtAsc(InvitationPaymentStatus status);
+
+    List<Invitation> findTop500ByCreatedAtAfterOrderByCreatedAtDesc(java.time.Instant since);
 }

@@ -7,9 +7,12 @@ import com.backend.eventsrus.dto.InvitationDtos.PledgeForm;
 import com.backend.eventsrus.dto.InvitationDtos.PublicInvitation;
 import com.backend.eventsrus.dto.InvitationDtos.RsvpForm;
 import com.backend.eventsrus.dto.InvitationDtos.RsvpResult;
+import com.backend.eventsrus.dto.InvitationFunnelDtos.TrackForm;
+import com.backend.eventsrus.service.InvitationFunnelService;
 import com.backend.eventsrus.service.InvitationService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +20,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +37,15 @@ import org.springframework.web.multipart.MultipartFile;
 public class InvitationController {
 
     private final InvitationService service;
+    private final InvitationFunnelService funnel;
+
+    /** Anonymous progress ping from the wizard (admin funnel report). The country comes from the web server's relay. */
+    @PostMapping("/track")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void track(@Valid @RequestBody TrackForm form,
+            @RequestHeader(value = "X-Visitor-Country", required = false) String country) {
+        funnel.track(form, country);
+    }
 
     @PostMapping
     public OwnerInvitation create(@Valid @RequestBody InvitationForm form) {
