@@ -204,6 +204,15 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONTENT_TOO_LARGE, "The file you uploaded is too large.", request, null);
     }
 
+    // Deliberate HTTP errors (404 invitation not found, 409 gift already taken...) must keep their own status
+    // instead of falling into the catch-all 500 below.
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleResponseStatus(
+            org.springframework.web.server.ResponseStatusException ex, HttpServletRequest request) {
+        return build(HttpStatus.valueOf(ex.getStatusCode().value()),
+                ex.getReason() != null ? ex.getReason() : "Request failed", request, null);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception ex, HttpServletRequest request) {
         log.error("Unhandled exception on {} {}", request.getMethod(), request.getRequestURI(), ex);

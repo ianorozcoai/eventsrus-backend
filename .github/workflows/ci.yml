@@ -26,6 +26,6 @@ jobs:
 
       # Mirrors the Dockerfile's own build command exactly - catches a
       # stale/broken test file (which still gets compiled by `package`
-      # even with -DskipTests) before it ever reaches the Railway build.
+      # even with -DskipTests) before it ever reaches the production build.
       - name: Build (mirrors Dockerfile)
         run: ./mvnw -B -DskipTests package

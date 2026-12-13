@@ -43,6 +43,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/api/v1/webhooks/**").permitAll()
+                        // Paid invitations have no login: guests and owners reach them by unguessable link / secret token.
+                        .requestMatchers("/api/v1/invitations/**").permitAll()
                         // A vendor's storefront has to be publicly browsable (that's
                         // the whole point) - VendorDirectoryController/Service already
                         // handle an anonymous caller defensively (lead-tracking via

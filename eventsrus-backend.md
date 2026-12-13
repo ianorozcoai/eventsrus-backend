@@ -11,7 +11,7 @@ The single source of truth for data and rules. Both `eventsrus-ui` (mobile) and 
 - Dockerfile present. Config in `application.properties`, with a `supabase` profile.
 
 ## Production
-Railway, `production` environment: backend at https://api.eventsrus.app, with a Railway Postgres service (volume attached). The `supabase` profile and Supabase MCP in this repo appear to be a local/older setup; production is on Railway Postgres (confirmed from Ian's Railway dashboard, 2026-10-16).
+AWS EC2 (Singapore), docker compose: backend at https://api.eventsrus.app with a Postgres container (moved from Railway on 2026-12-08, see `docs/coding/AWS-HOSTING.md` in the project root). The `supabase` profile and Supabase MCP in this repo appear to be a local/older setup; production is Postgres on AWS.
 
 ## API areas (all under `/api/v1`)
 `auth`, `users`, `events`, `events/{id}/coordinator`, `notifications`, `recommendations`, `vendors` (directory), `vendors/me/*` (dashboard, leads, packages, gallery, settings, payment-methods, legal-documents, social links, referrals, **subscription**, **google-calendar**), `users/me/device-tokens` (push), `webhooks/paypal`, and `admin/*` (vendors, planners, subscription payments, SMS, reviews, support tickets, settings, referrals, dashboard).
