@@ -4,6 +4,10 @@ import com.backend.eventsrus.model.User;
 import com.backend.eventsrus.util.SignupSource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
@@ -87,6 +91,66 @@ public class AdminNotificationEmailService {
                         + "Reported user: " + reportedName + "\n"
                         + "Reported by: " + reporterName + "\n\n"
                         + "Nothing has been hidden or removed. See the full list at GET /api/v1/admin/reports.");
+    }
+
+    /** Everything the admin needs to understand an invitation payment without opening the admin page. Plain values (not entities) because the email is built on another thread. */
+    public record InvitationPaymentNotice(
+            String eventType, String title, String celebrant, Instant eventAt, String venue,
+            String theme, String slug, String buyerName, String buyerPhone, String buyerEmail,
+            String googleAccountEmail, String paymentReference, String screenshotUrl,
+            Instant submittedAt, boolean resubmission) {
+    }
+
+    private static final String SITE = "https://eventsrus.app";
+    private static final ZoneId MANILA = ZoneId.of("Asia/Manila");
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy 'at' h:mm a", Locale.ENGLISH);
+
+    // shortcut: same prices as the admin Payments page (web), kept in two places, move to one setting if prices change often.
+    static String expectedPrice(String eventType) {
+        return "DEBUT".equals(eventType) || "WEDDING".equals(eventType) ? "PHP 499" : "PHP 99";
+    }
+
+    // Sent right after a buyer uploads a payment screenshot (also when a held buyer sends a new one).
+    // The invitation is already live for guests at this point; the admin decides Verify or Hold.
+    @Async
+    public void notifyInvitationPaymentPending(InvitationPaymentNotice n) {
+        String type = capitalize(n.eventType());
+        String price = expectedPrice(n.eventType());
+        String subject = (n.resubmission() ? "New payment screenshot to check: " : "New invitation to verify: ")
+                + type + " \"" + n.title() + "\" (" + price + ")";
+        String body = (n.resubmission()
+                ? "A buyer whose invitation was ON HOLD just sent a NEW payment screenshot. Please check it again.\n"
+                : "A buyer just paid for a new digital invitation and sent a GCash screenshot. Please check it.\n")
+                + "The invitation is already live for guests until you decide. Open the admin page and click Verify or Hold.\n\n"
+                + "WHAT THE INVITATION IS\n"
+                + "Event type: " + type + "\n"
+                + "Title: " + n.title() + "\n"
+                + (blank(n.celebrant()) ? "" : "Celebrant: " + n.celebrant() + "\n")
+                + "Event date: " + n.eventAt().atZone(MANILA).format(WHEN) + " (Manila time)\n"
+                + (blank(n.venue()) ? "" : "Venue: " + n.venue() + "\n")
+                + (blank(n.theme()) ? "" : "Theme: " + n.theme() + "\n")
+                + "\nWHO BOUGHT IT (contact them if the payment looks wrong)\n"
+                + "Name: " + n.buyerName() + "\n"
+                + "Mobile number: " + n.buyerPhone() + "\n"
+                + "Email they typed: " + (blank(n.buyerEmail()) ? "(none given)" : n.buyerEmail()) + "\n"
+                + "Google account email: " + (blank(n.googleAccountEmail()) ? "(not found)" : n.googleAccountEmail()) + "\n"
+                + "\nPAYMENT TO CHECK\n"
+                + "Amount to look for: " + price + " (GCash)\n"
+                + "Reference number: " + (blank(n.paymentReference()) ? "(none, screenshot only)" : n.paymentReference()) + "\n"
+                + "Screenshot: " + n.screenshotUrl() + "\n"
+                + "Sent at: " + n.submittedAt().atZone(MANILA).format(WHEN) + " (Manila time)\n"
+                + "\nLINKS\n"
+                + "Check and verify: " + SITE + "/admin/invitation-payments\n"
+                + "Guest link (public now): " + SITE + "/invitation/" + n.slug() + "\n";
+        send(subject, body);
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    private static String capitalize(String enumName) {
+        return enumName == null || enumName.isEmpty() ? "" : enumName.charAt(0) + enumName.substring(1).toLowerCase(Locale.ENGLISH);
     }
 
     private String displayName(User user) {

@@ -55,6 +55,9 @@ public class InvitationService {
     private final InvitationGiftQrRepository qrs;
     private final S3UploadService s3;
     private final RecaptchaVerificationService recaptcha;
+    private final AdminNotificationEmailService adminEmails;
+    private final com.backend.eventsrus.repository.InvitationDraftRepository drafts;
+    private final com.backend.eventsrus.repository.UserRepository users;
 
     @org.springframework.beans.factory.annotation.Value("${invitation.recaptcha-required:true}")
     private boolean recaptchaRequired;
@@ -138,11 +141,44 @@ public class InvitationService {
         if (!ref.isEmpty() && !ref.equals(inv.getPaymentReference()) && invitations.existsByPaymentReference(ref)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That reference number was already used. Contact us if this is a mistake");
         }
+        boolean resubmission = inv.getPaymentStatus() == InvitationPaymentStatus.HELD;
         inv.setPaymentScreenshotUrl(uploadImage(screenshot, "invitations/" + inv.getId() + "/payment"));
         inv.setPaymentReference(ref.isEmpty() ? null : ref);
         inv.setPaymentSubmittedAt(Instant.now());
         inv.setPaymentStatus(InvitationPaymentStatus.SUBMITTED);
+        emailAdminAfterCommit(inv, resubmission);
         return ownerView(inv);
+    }
+
+    /** Tells the admin inbox a payment is waiting. Sent only if the save really committed, and never fails the buyer's request. */
+    private void emailAdminAfterCommit(Invitation inv, boolean resubmission) {
+        AdminNotificationEmailService.InvitationPaymentNotice notice;
+        try {
+            String account = drafts.findByInvitationTokenIn(List.of(inv.getEditToken())).stream().findFirst()
+                    .map(d -> d.getUserId()).flatMap(users::findById).map(u -> u.getEmail()).orElse(null);
+            String celebrant = inv.getHonoreeName() == null ? null
+                    : inv.getHonoreeName() + (inv.getHonoreeAge() != null && inv.getType() == InvitationType.BIRTHDAY
+                            ? " (turning " + inv.getHonoreeAge() + ")" : "");
+            String venue = java.util.stream.Stream.of(inv.getVenueName(), inv.getVenueAddress())
+                    .filter(s -> s != null && !s.isBlank()).collect(Collectors.joining(", "));
+            notice = new AdminNotificationEmailService.InvitationPaymentNotice(
+                    inv.getType().name(), inv.getTitle(), celebrant, inv.getEventAt(), venue, inv.getTheme(),
+                    inv.getSlug(), inv.getOwnerName(), inv.getOwnerPhone(), inv.getOwnerEmail(), account,
+                    inv.getPaymentReference(), inv.getPaymentScreenshotUrl(), inv.getPaymentSubmittedAt(), resubmission);
+        } catch (RuntimeException e) {
+            return; // the payment itself is saved; a failed email must never break it
+        }
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            adminEmails.notifyInvitationPaymentPending(notice);
+                        }
+                    });
+        } else {
+            adminEmails.notifyInvitationPaymentPending(notice);
+        }
     }
 
     @Transactional

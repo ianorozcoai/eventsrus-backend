@@ -77,6 +77,63 @@ class AdminNotificationEmailServiceTest {
         org.assertj.core.api.Assertions.assertThat(captor.getValue().getText()).contains("Signed up from: Android app");
     }
 
+    private static AdminNotificationEmailService.InvitationPaymentNotice notice(boolean resubmission) {
+        return new AdminNotificationEmailService.InvitationPaymentNotice(
+                "BIRTHDAY", "Mika's birthday", "Mika (turning 7)", java.time.Instant.parse("2027-01-23T07:00:00Z"),
+                "Sunshine Garden, Quezon City", "Unicorn party", "mikasbirthday20270123", "Jamie Cruz", "09170000001",
+                "jamie@example.com", "jamie.google@gmail.com", null, "https://cdn.example/pay.jpg",
+                java.time.Instant.parse("2026-12-17T02:00:00Z"), resubmission);
+    }
+
+    @Test
+    void invitationPaymentEmailDescribesTheInvitationAndTheBuyer() {
+        ReflectionTestUtils.setField(service, "enabled", true);
+
+        service.notifyInvitationPaymentPending(notice(false));
+
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        SimpleMailMessage sent = captor.getValue();
+        org.assertj.core.api.Assertions.assertThat(sent.getTo()).containsExactly("admin.eventsrus@gmail.com");
+        org.assertj.core.api.Assertions.assertThat(sent.getSubject())
+                .isEqualTo("New invitation to verify: Birthday \"Mika's birthday\" (PHP 99)");
+        org.assertj.core.api.Assertions.assertThat(sent.getText()).contains(
+                "Event type: Birthday", "Title: Mika's birthday", "Celebrant: Mika (turning 7)",
+                "Saturday, January 23, 2027 at 3:00 PM (Manila time)", "Venue: Sunshine Garden, Quezon City",
+                "Name: Jamie Cruz", "Mobile number: 09170000001", "Email they typed: jamie@example.com",
+                "Google account email: jamie.google@gmail.com", "Amount to look for: PHP 99 (GCash)",
+                "Reference number: (none, screenshot only)", "Screenshot: https://cdn.example/pay.jpg",
+                "https://eventsrus.app/admin/invitation-payments", "https://eventsrus.app/invitation/mikasbirthday20270123");
+    }
+
+    @Test
+    void invitationPaymentEmailSaysWhenAHeldBuyerSentANewScreenshot() {
+        ReflectionTestUtils.setField(service, "enabled", true);
+
+        service.notifyInvitationPaymentPending(notice(true));
+
+        ArgumentCaptor<SimpleMailMessage> captor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+        verify(mailSender).send(captor.capture());
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getSubject()).startsWith("New payment screenshot to check:");
+        org.assertj.core.api.Assertions.assertThat(captor.getValue().getText()).contains("ON HOLD");
+    }
+
+    @Test
+    void weddingAndDebutPaymentsExpectP499() {
+        org.assertj.core.api.Assertions.assertThat(AdminNotificationEmailService.expectedPrice("WEDDING")).isEqualTo("PHP 499");
+        org.assertj.core.api.Assertions.assertThat(AdminNotificationEmailService.expectedPrice("DEBUT")).isEqualTo("PHP 499");
+        org.assertj.core.api.Assertions.assertThat(AdminNotificationEmailService.expectedPrice("BAPTISM")).isEqualTo("PHP 99");
+    }
+
+    @Test
+    void invitationPaymentEmailIsSkippedWhenDisabled() {
+        ReflectionTestUtils.setField(service, "enabled", false);
+
+        service.notifyInvitationPaymentPending(notice(false));
+
+        verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    }
+
     @Test
     void neverThrowsEvenWhenSendingFails() {
         ReflectionTestUtils.setField(service, "enabled", true);
